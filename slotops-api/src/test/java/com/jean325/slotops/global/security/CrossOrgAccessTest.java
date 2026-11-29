@@ -186,12 +186,10 @@ class CrossOrgAccessTest {
     void cannotReachAnotherOrgsDataThroughOwnOrgPath(Endpoint endpoint) throws Exception {
         String before = betaState();
 
-        // Denied either as "not found in your org" (404) or, for a resource addressed
-        // through its real foreign location, as "access denied" (403). Never 2xx.
-        int status = mockMvc.perform(asAlphaStaff(call(endpoint)))
-                .andExpect(jsonPath("$.data").doesNotExist())
-                .andReturn().getResponse().getStatus();
-        assertThat(status).isIn(403, 404);
+        // Always "not found in your org" (404), so the other org's ids are not confirmed to exist.
+        mockMvc.perform(asAlphaStaff(call(endpoint)))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.data").doesNotExist());
 
         assertThat(betaState()).isEqualTo(before);
     }
