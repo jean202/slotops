@@ -23,6 +23,17 @@ SlotOps is a space and resource reservation operations SaaS for small offline bu
 - Operator workflow first
 - Rebuilt from scratch with domain terms unrelated to event ticketing
 
+## Running Locally
+
+The API needs a JWT signing secret of at least 32 bytes; there is no default, so it will not start without one.
+
+```bash
+cd slotops-api
+JWT_SECRET="$(openssl rand -base64 48)" ./gradlew bootRun
+```
+
+Tests use their own secret in `src/test/resources/application.yml`.
+
 ## Documents
 
 - [01 Product Spec](docs/01-product-spec.md)

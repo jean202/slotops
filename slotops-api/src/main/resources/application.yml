@@ -21,7 +21,8 @@ springdoc:
     path: /swagger-ui.html
 
 jwt:
-  secret: your-super-secret-key-change-in-production-min-256-bits-long-string-for-hs256
+  # No default: the app refuses to start without JWT_SECRET (HS256 needs at least 32 bytes).
+  secret: ${JWT_SECRET}
   expiration-ms: 3600000
   refresh-expiration-ms: 604800000
 
