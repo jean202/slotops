@@ -16,6 +16,7 @@ import com.jean325.slotops.organization.domain.OrganizationRepository;
 import com.jean325.slotops.reservation.domain.ReservationRepository;
 import com.jean325.slotops.global.error.ApiException;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -149,7 +150,9 @@ public class ResourceService {
     }
 
     public void deleteResource(Long organizationId, Long locationId, Long resourceId) {
-        Resource resource = findResourceInOrganization(organizationId, locationId, resourceId);
+        Resource resource = requireInOrganization(
+            // Locked so a reservation cannot be created between the in-use check and the delete.
+            resourceRepository.findByIdAndLocationIdForUpdate(resourceId, locationId), organizationId);
 
         if (reservationRepository.existsByResource_Id(resourceId)
             || availabilityRuleRepository.existsByResource_Id(resourceId)
@@ -167,7 +170,11 @@ public class ResourceService {
 
     // A resource in another organization is reported as not found, so its existence is not revealed.
     private Resource findResourceInOrganization(Long organizationId, Long locationId, Long resourceId) {
-        return resourceRepository.findByIdAndLocationId(resourceId, locationId)
+        return requireInOrganization(resourceRepository.findByIdAndLocationId(resourceId, locationId), organizationId);
+    }
+
+    private Resource requireInOrganization(Optional<Resource> found, Long organizationId) {
+        return found
             .filter(resource -> resource.getOrganizationId().equals(organizationId))
             .orElseThrow(() -> new ApiException(
                 "RESOURCE_NOT_FOUND",

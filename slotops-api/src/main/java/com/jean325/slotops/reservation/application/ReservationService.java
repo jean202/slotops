@@ -96,7 +96,8 @@ public class ReservationService {
 
     @Transactional
     public PublicReservationResponse createPublicReservation(PublicCreateReservationRequest request) {
-        Resource resource = resourceRepository.findByIdAndStatus(request.resourceId(), ResourceStatus.ACTIVE)
+        // Serializes bookings per resource: the overlap check below stays valid until this transaction commits.
+        Resource resource = resourceRepository.findByIdAndStatusForUpdate(request.resourceId(), ResourceStatus.ACTIVE)
                 .orElseThrow(() -> new ApiException(
                         "RESOURCE_NOT_FOUND",
                         "The requested resource was not found.",
