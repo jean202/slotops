@@ -67,7 +67,7 @@ public class AvailabilityService {
 
     public AvailabilityRuleResponse createRule(Long orgId, Long resourceId, Long userId, CreateAvailabilityRuleRequest request) {
         requireOrgMembership(orgId, userId);
-        Resource resource = getResourceForOrg(resourceId, orgId);
+        Resource resource = lockResourceForOrg(resourceId, orgId);
         requireValidTimeRange(request.startTime().isBefore(request.endTime()));
         if (ruleRepository.existsByResource_IdAndDayOfWeek(resourceId, request.dayOfWeek())) {
             throw ruleAlreadyExists();
@@ -95,7 +95,7 @@ public class AvailabilityService {
     public AvailabilityRuleResponse updateRule(Long orgId, Long resourceId, Long ruleId, Long userId,
                                                 CreateAvailabilityRuleRequest request) {
         requireOrgMembership(orgId, userId);
-        getResourceForOrg(resourceId, orgId);
+        lockResourceForOrg(resourceId, orgId);
         AvailabilityRule rule = ruleRepository.findById(ruleId)
                 .filter(r -> r.getResource().getId().equals(resourceId))
                 .orElseThrow(() -> new ApiException("RULE_NOT_FOUND", "Availability rule not found", HttpStatus.NOT_FOUND));
@@ -125,7 +125,7 @@ public class AvailabilityService {
 
     public BlackoutPeriodResponse createBlackout(Long orgId, Long resourceId, Long userId, CreateBlackoutPeriodRequest request) {
         requireOrgMembership(orgId, userId);
-        Resource resource = getResourceForOrg(resourceId, orgId);
+        Resource resource = lockResourceForOrg(resourceId, orgId);
         requireValidTimeRange(request.startAt().isBefore(request.endAt()));
         BlackoutPeriod period = new BlackoutPeriod(resource, request.startAt(), request.endAt(), request.reason());
         return toBlackoutResponse(blackoutRepository.save(period));
@@ -245,6 +245,14 @@ public class AvailabilityService {
     private static ApiException ruleAlreadyExists() {
         return new ApiException("RULE_ALREADY_EXISTS",
                 "This resource already has an availability rule for that day of the week.", HttpStatus.CONFLICT);
+    }
+
+    // Same row lock as booking and resource deletion: serializes the duplicate-day check with concurrent
+    // rule changes, and stops a rule or blackout being added while the resource is being deleted.
+    private Resource lockResourceForOrg(Long resourceId, Long orgId) {
+        return resourceRepository.findByIdForUpdate(resourceId)
+                .filter(r -> r.getOrganizationId().equals(orgId))
+                .orElseThrow(() -> new ApiException("RESOURCE_NOT_FOUND", "Resource not found", HttpStatus.NOT_FOUND));
     }
 
     private Resource getResourceForOrg(Long resourceId, Long orgId) {

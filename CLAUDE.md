@@ -5,7 +5,7 @@
 
 **SlotOps** is a reservation operations SaaS for small offline businesses (studios, practice rooms, sports courts, meeting rooms). The system manages time-slot based resource bookings, operator workflows, and payment tracking.
 
-**Stack**: Spring Boot 3.x, PostgreSQL, JWT auth, Gradle (tests: H2 in PostgreSQL mode; Testcontainers not set up yet)
+**Stack**: Spring Boot 3.x, PostgreSQL, JWT auth, Gradle (tests: H2 in PostgreSQL mode; CI also smoke-tests the app on real PostgreSQL)
 
 **Status**: Initial scaffold complete. Ready for Phase 1 (Auth + Organization) implementation.
 
@@ -91,7 +91,7 @@
 JWT_SECRET="$(openssl rand -base64 48)" ./gradlew bootRun
 ```
 
-Run Gradle from `slotops-api/`. There is no separate `integrationTest` task and no formatter/linter (Spotless) configured; CI runs `./gradlew build`. `./gradlew test` also writes a JaCoCo coverage report to `build/reports/jacoco/test/html/index.html`.
+Run Gradle from `slotops-api/`. There is no separate `integrationTest` task and no formatter/linter (Spotless) configured; CI runs `./gradlew build` and a `postgres-smoke` job (`.github/scripts/postgres-smoke.sh`) that starts the app on PostgreSQL 16 and checks migrations and concurrent booking. `./gradlew test` also writes a JaCoCo coverage report to `build/reports/jacoco/test/html/index.html`.
 
 ---
 
