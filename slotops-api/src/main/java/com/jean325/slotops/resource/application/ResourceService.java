@@ -100,20 +100,7 @@ public class ResourceService {
     }
 
     public ResourceResponse getResource(Long organizationId, Long locationId, Long resourceId) {
-        Resource resource = resourceRepository.findByIdAndLocationId(resourceId, locationId)
-            .orElseThrow(() -> new ApiException(
-                "RESOURCE_NOT_FOUND",
-                "Resource not found",
-                HttpStatus.NOT_FOUND
-            ));
-
-        if (!resource.getOrganizationId().equals(organizationId)) {
-            throw new ApiException(
-                "FORBIDDEN",
-                "Access denied to this resource",
-                HttpStatus.FORBIDDEN
-            );
-        }
+        Resource resource = findResourceInOrganization(organizationId, locationId, resourceId);
 
         return mapToResponse(resource);
     }
@@ -139,20 +126,7 @@ public class ResourceService {
         Long resourceId,
         UpdateResourceRequest request
     ) {
-        Resource resource = resourceRepository.findByIdAndLocationId(resourceId, locationId)
-            .orElseThrow(() -> new ApiException(
-                "RESOURCE_NOT_FOUND",
-                "Resource not found",
-                HttpStatus.NOT_FOUND
-            ));
-
-        if (!resource.getOrganizationId().equals(organizationId)) {
-            throw new ApiException(
-                "FORBIDDEN",
-                "Access denied to this resource",
-                HttpStatus.FORBIDDEN
-            );
-        }
+        Resource resource = findResourceInOrganization(organizationId, locationId, resourceId);
 
         if (request.name() != null) {
             resource.setName(request.name());
@@ -175,20 +149,7 @@ public class ResourceService {
     }
 
     public void deleteResource(Long organizationId, Long locationId, Long resourceId) {
-        Resource resource = resourceRepository.findByIdAndLocationId(resourceId, locationId)
-            .orElseThrow(() -> new ApiException(
-                "RESOURCE_NOT_FOUND",
-                "Resource not found",
-                HttpStatus.NOT_FOUND
-            ));
-
-        if (!resource.getOrganizationId().equals(organizationId)) {
-            throw new ApiException(
-                "FORBIDDEN",
-                "Access denied to this resource",
-                HttpStatus.FORBIDDEN
-            );
-        }
+        Resource resource = findResourceInOrganization(organizationId, locationId, resourceId);
 
         if (reservationRepository.existsByResource_Id(resourceId)
             || availabilityRuleRepository.existsByResource_Id(resourceId)
@@ -202,6 +163,17 @@ public class ResourceService {
 
         imageRepository.deleteByResourceId(resourceId);
         resourceRepository.delete(resource);
+    }
+
+    // A resource in another organization is reported as not found, so its existence is not revealed.
+    private Resource findResourceInOrganization(Long organizationId, Long locationId, Long resourceId) {
+        return resourceRepository.findByIdAndLocationId(resourceId, locationId)
+            .filter(resource -> resource.getOrganizationId().equals(organizationId))
+            .orElseThrow(() -> new ApiException(
+                "RESOURCE_NOT_FOUND",
+                "Resource not found",
+                HttpStatus.NOT_FOUND
+            ));
     }
 
     private ResourceResponse mapToResponse(Resource resource) {

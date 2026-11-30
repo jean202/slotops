@@ -5,7 +5,7 @@
 
 **SlotOps** is a reservation operations SaaS for small offline businesses (studios, practice rooms, sports courts, meeting rooms). The system manages time-slot based resource bookings, operator workflows, and payment tracking.
 
-**Stack**: Spring Boot 3.x, PostgreSQL, JWT auth, Gradle, Testcontainers
+**Stack**: Spring Boot 3.x, PostgreSQL, JWT auth, Gradle (tests: H2 in PostgreSQL mode; Testcontainers not set up yet)
 
 **Status**: Initial scaffold complete. Ready for Phase 1 (Auth + Organization) implementation.
 
@@ -73,7 +73,7 @@
 
 - **Unit Tests**: Domain services (slot generation, conflict detection, policy rules)
 - **Integration Tests**: Full workflows (signup → org → location → resource → reservation → approval)
-- **Testcontainers**: PostgreSQL for data access layer tests
+- **Database in tests**: H2 (PostgreSQL mode) with schema from entities (`create-drop`). `MigrationSchemaTest` runs the Flyway migrations and validates the entities against them. Testcontainers is not set up yet
 - **API Tests**: Happy path and error cases for public/admin endpoints
 
 ---
@@ -84,18 +84,14 @@
 # Build
 ./gradlew build
 
-# Run tests
+# Run tests (unit + integration, H2)
 ./gradlew test
 
-# Run integration tests (with Testcontainers)
-./gradlew integrationTest
-
-# Run app locally
-./gradlew bootRun
-
-# Check linting/formatting
-./gradlew spotlessCheck
+# Run app locally (needs PostgreSQL and a JWT secret of at least 32 bytes)
+JWT_SECRET="$(openssl rand -base64 48)" ./gradlew bootRun
 ```
+
+Run Gradle from `slotops-api/`. There is no separate `integrationTest` task and no formatter/linter (Spotless) configured; CI runs `./gradlew build`.
 
 ---
 

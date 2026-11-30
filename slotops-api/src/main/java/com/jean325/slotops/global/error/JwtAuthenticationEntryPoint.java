@@ -5,7 +5,7 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
-import java.time.Instant;
+import java.util.List;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.web.AuthenticationEntryPoint;
@@ -28,12 +28,11 @@ public class JwtAuthenticationEntryPoint implements AuthenticationEntryPoint {
         response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);
 
-        final ErrorResponse errorResponse = new ErrorResponse(
-            HttpServletResponse.SC_UNAUTHORIZED,
-            "Unauthorized",
+        // Same shape as every other API error (see ApiExceptionHandler).
+        ApiErrorResponse errorResponse = new ApiErrorResponse(
+            "UNAUTHORIZED",
             "Unauthorized access - valid JWT token required",
-            request.getServletPath(),
-            Instant.now()
+            List.of()
         );
 
         response.getWriter().write(objectMapper.writeValueAsString(errorResponse));
