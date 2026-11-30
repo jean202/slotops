@@ -95,7 +95,11 @@
 
 ## 5. 못 한 것
 
-- pstack 플레이북 사용(0절 참고).
-- `AvailabilityService`의 규칙/블랙아웃 수정·삭제 엔드포인트 정상 경로, `StaffNoteService`, `AddonService`, `DashboardService`의 추가 케이스는 기존 테스트 + 격리 테스트 수준에 머물렀다.
-- 동시 예약(같은 슬롯 동시 요청) 경쟁 조건 테스트는 작성하지 않았다. `existsOverlap` 후 저장 사이에 락이 없어 보이므로 PostgreSQL 환경에서 따로 확인할 가치가 있다.
-- 커버리지 수치 측정(JaCoCo)은 새 의존성/플러그인 추가를 피하려고 넣지 않았다.
+2026-11-30 기준 상태(main `ff63054`, 테스트 310개). 네 항목 모두 아직 하지 않았다.
+
+| # | 항목 | 상태 | 현황 / 다음에 할 일 |
+|---|---|---|---|
+| 1 | pstack 플레이북 사용 | 미해결 | `poteto-mode`는 모델이 호출할 수 없게 막혀 있어 PR #1~#4 모두 일반 방식으로 진행했다. 쓰려면 사용자가 직접 `/pstack:poteto-mode`를 입력해야 한다 |
+| 2 | 일부 서비스의 테스트가 얕음 | 미해결 | `AvailabilityControllerTest`는 4개(규칙 생성·조회, 블랙아웃 생성, 비멤버 거부)뿐이고, 규칙 수정(PUT), 규칙 삭제, 블랙아웃 삭제의 정상 경로 테스트가 없다. `AdminStaffNoteControllerTest` 4개, `AdminAddonControllerTest` 3개, `DashboardControllerTest` 2개에 `CrossOrgAccessTest`의 격리 검사가 더해진 수준 |
+| 3 | 동시 예약 경쟁 조건 | 미해결 | `ReservationService`는 여전히 `existsOverlap` 확인 후 저장하며 그 사이에 락이 없다. 같은 슬롯에 동시 요청이 오면 이중 예약이 될 수 있다. 3절 #8(확인 후 삭제)도 같은 유형이다. 제대로 확인하려면 실제 PostgreSQL(Testcontainers 또는 로컬 DB)이 필요하다. 고치는 방법 후보: 자원 행 비관적 락(`SELECT … FOR UPDATE`), 또는 PostgreSQL 배타 제약(`EXCLUDE USING gist`, Flyway 마이그레이션 필요) |
+| 4 | 커버리지 수치(JaCoCo) | 미해결 | `build.gradle.kts`에 JaCoCo 없음. Gradle 내장 `jacoco` 플러그인이라 외부 의존성은 아니지만, 빌드 설정 변경이라 보류 중 |
