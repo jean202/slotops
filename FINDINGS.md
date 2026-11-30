@@ -104,7 +104,7 @@
 | 3 | 동시 예약 경쟁 조건 | 완료 (`7fc2aca`) | `ConcurrentReservationTest`(같은 슬롯 8건 동시 요청)로 재현: 수정 전 3회 모두 8건 전부 예약됨. 예약 생성이 자원 행에 `PESSIMISTIC_WRITE` 락을 먼저 잡도록 수정 → 1건만 201, 나머지 409. 자원 삭제도 같은 락을 잡아 3절 #8의 "확인 후 삭제" 경쟁도 막음 |
 | 4 | 커버리지 수치(JaCoCo) | 완료 (`da16967`) | Gradle 내장 `jacoco` 플러그인. `test` 후 `build/reports/jacoco/test/html/index.html` 생성. 현재 라인 95.5%, 분기 83.0%. 최소 기준(임계값)은 넣지 않았다 |
 
-남은 것 / 새로 본 것(고치지 않음):
+남은 것 / 새로 본 것:
 
 - **3의 검증 환경**: 락 동작은 H2에서 확인했다. PostgreSQL에서도 `SELECT … FOR UPDATE`로 같은 의미지만 실제 PostgreSQL로는 돌려 보지 않았다. 락은 자원 단위라 같은 자원의 예약 생성은 직렬화된다(트래픽이 큰 자원이면 대기 발생).
 - **가용성 규칙 수정 시 `dayOfWeek`가 무시되던 문제**: 수정(`815ccd3`). 수정 요청의 `dayOfWeek`를 반영한다. 조사 중 더 큰 문제를 발견했다: 예약 검증은 자원·요일당 규칙이 하나라고 가정하는데 이를 막는 장치가 없었다. 생성·수정 시 같은 요일 규칙이 있으면 409 `RULE_ALREADY_EXISTS`, `V3__unique_availability_rule_per_day.sql`로 `(resource_id, day_of_week)` 유니크 제약 추가. 운영 DB에 이미 중복이 있으면 V3가 실패하므로 먼저 정리해야 한다.
