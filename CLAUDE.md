@@ -91,7 +91,7 @@
 JWT_SECRET="$(openssl rand -base64 48)" ./gradlew bootRun
 ```
 
-Run Gradle from `slotops-api/`. There is no separate `integrationTest` task and no formatter/linter (Spotless) configured; CI runs `./gradlew build`.
+Run Gradle from `slotops-api/`. There is no separate `integrationTest` task and no formatter/linter (Spotless) configured; CI runs `./gradlew build`. `./gradlew test` also writes a JaCoCo coverage report to `build/reports/jacoco/test/html/index.html`.
 
 ---
 
