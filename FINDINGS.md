@@ -68,7 +68,7 @@
 
 - **#1 배포 영향**: 배포 전에 발급된 토큰에는 `typ`가 없어 전부 무효가 된다. 사용자는 한 번 다시 로그인해야 한다.
 - **#2 한계**: 정지 시점에 이미 발급된 액세스 토큰은 만료(1시간)까지 유효하다. 즉시 차단이 필요하면 토큰 블랙리스트나 필터 DB 조회가 필요한데, 정책상 넣지 않았다.
-- **#8 경쟁 조건**: 확인 후 삭제 사이에 다른 요청이 예약을 만들면 PostgreSQL에서는 여전히 FK 위반 500이 날 수 있다. `ApiExceptionHandler`에 `DataIntegrityViolationException` 범용 핸들러는 넣지 않았다(NOT NULL 위반 등 다른 원인까지 409로 덮을 수 있어서).
+- **#8 경쟁 조건**: 자원 삭제는 `7fc2aca`에서 해결(예약 생성과 같은 자원 행 락을 먼저 잡음). 남은 것: 확인 후 삭제 사이에 다른 요청이 운영 규칙·블랙아웃을 추가하거나, 지점 삭제 중에 자원이 추가되면 PostgreSQL에서 FK 위반 500이 날 수 있다. `ApiExceptionHandler`에 `DataIntegrityViolationException` 범용 핸들러는 넣지 않았다(NOT NULL 위반 등 다른 원인까지 409로 덮을 수 있어서).
 - **#4 범위**: OWNER 부여만 막았다. MANAGER가 MANAGER를 부여하는 것은 여전히 허용된다(재현 테스트가 요구하지 않았고 기존 동작 유지).
 - 운영 스키마 변경은 없어서 Flyway 마이그레이션은 추가하지 않았다.
 
@@ -95,11 +95,17 @@
 
 ## 5. 못 한 것
 
-2026-11-30 기준 상태(main `ff63054`, 테스트 310개). 네 항목 모두 아직 하지 않았다.
+2026-11-30 기준 상태. 2~4는 브랜치 `fix/findings-section5`에서 처리. 테스트 310 → 330개.
 
-| # | 항목 | 상태 | 현황 / 다음에 할 일 |
+| # | 항목 | 상태 | 현황 |
 |---|---|---|---|
-| 1 | pstack 플레이북 사용 | 미해결 | `poteto-mode`는 모델이 호출할 수 없게 막혀 있어 PR #1~#4 모두 일반 방식으로 진행했다. 쓰려면 사용자가 직접 `/pstack:poteto-mode`를 입력해야 한다 |
-| 2 | 일부 서비스의 테스트가 얕음 | 미해결 | `AvailabilityControllerTest`는 4개(규칙 생성·조회, 블랙아웃 생성, 비멤버 거부)뿐이고, 규칙 수정(PUT), 규칙 삭제, 블랙아웃 삭제의 정상 경로 테스트가 없다. `AdminStaffNoteControllerTest` 4개, `AdminAddonControllerTest` 3개, `DashboardControllerTest` 2개에 `CrossOrgAccessTest`의 격리 검사가 더해진 수준 |
-| 3 | 동시 예약 경쟁 조건 | 미해결 | `ReservationService`는 여전히 `existsOverlap` 확인 후 저장하며 그 사이에 락이 없다. 같은 슬롯에 동시 요청이 오면 이중 예약이 될 수 있다. 3절 #8(확인 후 삭제)도 같은 유형이다. 제대로 확인하려면 실제 PostgreSQL(Testcontainers 또는 로컬 DB)이 필요하다. 고치는 방법 후보: 자원 행 비관적 락(`SELECT … FOR UPDATE`), 또는 PostgreSQL 배타 제약(`EXCLUDE USING gist`, Flyway 마이그레이션 필요) |
-| 4 | 커버리지 수치(JaCoCo) | 미해결 | `build.gradle.kts`에 JaCoCo 없음. Gradle 내장 `jacoco` 플러그인이라 외부 의존성은 아니지만, 빌드 설정 변경이라 보류 중 |
+| 1 | pstack 플레이북 사용 | 해결 불가(모델 쪽) | `poteto-mode`는 모델이 호출할 수 없게 막혀 있다. 쓰려면 사용자가 직접 `/pstack:poteto-mode`를 입력해야 한다 |
+| 2 | 일부 서비스 테스트가 얕음 | 완료 (`e8d026d`) | 가용성 규칙 수정·삭제와 블랙아웃 조회·삭제의 정상 경로 및 다른 자원 ID 접근 404, 스태프 메모(길이 제한, 타 조직 예약 404, 빈 목록), 부가 상품(조직 격리·이름순, 무료 허용, 검증), 대시보드(범위 없음, 빈 범위, 잘못된 범위 400, 타 조직 제외) 테스트 19개 추가 |
+| 3 | 동시 예약 경쟁 조건 | 완료 (`7fc2aca`) | `ConcurrentReservationTest`(같은 슬롯 8건 동시 요청)로 재현: 수정 전 3회 모두 8건 전부 예약됨. 예약 생성이 자원 행에 `PESSIMISTIC_WRITE` 락을 먼저 잡도록 수정 → 1건만 201, 나머지 409. 자원 삭제도 같은 락을 잡아 3절 #8의 "확인 후 삭제" 경쟁도 막음 |
+| 4 | 커버리지 수치(JaCoCo) | 완료 (`da16967`) | Gradle 내장 `jacoco` 플러그인. `test` 후 `build/reports/jacoco/test/html/index.html` 생성. 현재 라인 95.5%, 분기 83.0%. 최소 기준(임계값)은 넣지 않았다 |
+
+남은 것 / 새로 본 것(고치지 않음):
+
+- **3의 검증 환경**: 락 동작은 H2에서 확인했다. PostgreSQL에서도 `SELECT … FOR UPDATE`로 같은 의미지만 실제 PostgreSQL로는 돌려 보지 않았다. 락은 자원 단위라 같은 자원의 예약 생성은 직렬화된다(트래픽이 큰 자원이면 대기 발생).
+- **가용성 규칙 수정 시 `dayOfWeek`가 무시된다**: `updateRule`은 요청의 `dayOfWeek`를 받지만(검증까지 함) 적용하지 않는다. 요일 변경을 막을 거면 요청 DTO를 분리해야 하고, 허용할 거면 적용해야 한다.
+- **시작 < 종료 검증 없음**: 가용성 규칙(`startTime`/`endTime`)과 블랙아웃(`startAt`/`endAt`) 모두 순서를 검사하지 않는다.
