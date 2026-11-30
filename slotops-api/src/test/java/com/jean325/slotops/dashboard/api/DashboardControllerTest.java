@@ -108,4 +108,69 @@ class DashboardControllerTest {
                         .requestAttr("userId", 2L))
                 .andExpect(status().isForbidden());
     }
+
+    @Test
+    void withoutRangeSummarizesAllReservations() throws Exception {
+        mockMvc.perform(get("/api/v1/organizations/1/dashboard/summary")
+                        .requestAttr("userId", 1L))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalReservations").value(5))
+                .andExpect(jsonPath("$.data.reservationsByStatus.CONFIRMED").value(3))
+                // 20000 + 20000 + 30000 + 99000
+                .andExpect(jsonPath("$.data.confirmedRevenue").value(169000.0));
+    }
+
+    @Test
+    void emptyRangeReportsZeros() throws Exception {
+        mockMvc.perform(get("/api/v1/organizations/1/dashboard/summary")
+                        .param("from", "2027-01-01T00:00:00+09:00")
+                        .param("to", "2027-02-01T00:00:00+09:00")
+                        .requestAttr("userId", 1L))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalReservations").value(0))
+                .andExpect(jsonPath("$.data.reservationsByStatus.CONFIRMED").value(0))
+                .andExpect(jsonPath("$.data.confirmedRevenue").value(0));
+    }
+
+    @Test
+    void rejectsRangeWhereFromIsNotBeforeTo() throws Exception {
+        mockMvc.perform(get("/api/v1/organizations/1/dashboard/summary")
+                        .param("from", "2026-07-01T00:00:00+09:00")
+                        .param("to", "2026-07-01T00:00:00+09:00")
+                        .requestAttr("userId", 1L))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_DATE_RANGE"));
+    }
+
+    @Test
+    void excludesOtherOrganizationsReservations() throws Exception {
+        jdbcTemplate.execute("""
+                insert into organizations (id, name, slug, status, created_at, updated_at)
+                values (2, 'Other', 'other', 'ACTIVE', current_timestamp, current_timestamp)
+                """);
+        jdbcTemplate.execute("""
+                insert into customers (id, organization_id, name, email, phone, created_at, updated_at)
+                values (2, 2, 'Lee', 'lee@example.com', '010-9999-9999', current_timestamp, current_timestamp)
+                """);
+        jdbcTemplate.execute("""
+                insert into reservations (
+                    id, organization_id, location_id, resource_id, customer_id, reservation_code, status,
+                    start_at, end_at, guest_count, base_amount, addon_amount, discount_amount, total_amount,
+                    created_at, updated_at
+                ) values (
+                    6, 2, 1, 1, 2, 'RSV-6', 'CONFIRMED',
+                    TIMESTAMP WITH TIME ZONE '2026-06-15 10:00:00+09:00',
+                    TIMESTAMP WITH TIME ZONE '2026-06-15 12:00:00+09:00',
+                    2, 500000.00, 0, 0, 500000.00, current_timestamp, current_timestamp
+                )
+                """);
+
+        mockMvc.perform(get("/api/v1/organizations/1/dashboard/summary")
+                        .param("from", "2026-06-01T00:00:00+09:00")
+                        .param("to", "2026-07-01T00:00:00+09:00")
+                        .requestAttr("userId", 1L))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalReservations").value(4))
+                .andExpect(jsonPath("$.data.confirmedRevenue").value(70000.0));
+    }
 }

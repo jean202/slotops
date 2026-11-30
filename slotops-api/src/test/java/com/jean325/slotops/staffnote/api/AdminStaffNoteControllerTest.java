@@ -1,5 +1,6 @@
 package com.jean325.slotops.staffnote.api;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -123,5 +124,59 @@ class AdminStaffNoteControllerTest {
         mockMvc.perform(get("/api/v1/organizations/1/reservations/1/notes")
                         .requestAttr("userId", 2L))
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void rejectsContentLongerThan2000Characters() throws Exception {
+        String tooLong = "x".repeat(2001);
+        mockMvc.perform(post("/api/v1/organizations/1/reservations/1/notes")
+                        .requestAttr("userId", 1L)
+                        .contentType("application/json")
+                        .content("{ \"content\": \"" + tooLong + "\" }"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+
+        assertThat(jdbcTemplate.queryForObject("select count(*) from staff_notes", Integer.class)).isZero();
+    }
+
+    @Test
+    void cannotAddNoteToAnotherOrgsReservationThroughOwnOrgPath() throws Exception {
+        jdbcTemplate.execute("""
+                insert into organizations (id, name, slug, status, created_at, updated_at)
+                values (2, 'Other', 'other', 'ACTIVE', current_timestamp, current_timestamp)
+                """);
+        jdbcTemplate.execute("""
+                insert into customers (id, organization_id, name, email, phone, created_at, updated_at)
+                values (2, 2, 'Lee', 'lee@example.com', '010-9999-9999', current_timestamp, current_timestamp)
+                """);
+        jdbcTemplate.execute("""
+                insert into reservations (
+                    id, organization_id, location_id, resource_id, customer_id, reservation_code, status,
+                    start_at, end_at, guest_count, base_amount, addon_amount, discount_amount, total_amount,
+                    created_at, updated_at
+                ) values (
+                    2, 2, 1, 1, 2, 'RSV-2', 'CONFIRMED',
+                    TIMESTAMP WITH TIME ZONE '2026-06-16 10:00:00+09:00',
+                    TIMESTAMP WITH TIME ZONE '2026-06-16 12:00:00+09:00',
+                    2, 20000.00, 0, 0, 20000.00, current_timestamp, current_timestamp
+                )
+                """);
+
+        mockMvc.perform(post("/api/v1/organizations/1/reservations/2/notes")
+                        .requestAttr("userId", 1L)
+                        .contentType("application/json")
+                        .content("{ \"content\": \"Sneaky\" }"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("RESERVATION_NOT_FOUND"));
+
+        assertThat(jdbcTemplate.queryForObject("select count(*) from staff_notes", Integer.class)).isZero();
+    }
+
+    @Test
+    void listIsEmptyForReservationWithoutNotes() throws Exception {
+        mockMvc.perform(get("/api/v1/organizations/1/reservations/1/notes")
+                        .requestAttr("userId", 1L))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(0));
     }
 }
