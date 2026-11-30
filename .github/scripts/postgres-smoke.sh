@@ -41,16 +41,20 @@ insert into availability_rules (resource_id, day_of_week, start_time, end_time, 
 values (1, $DOW, '09:00', '18:00', true, 0);
 SQL
 
+echo "Seeded a bookable resource; sending concurrent bookings for $DATE 10:00"
 REQUESTS=8
 CODES_DIR=$(mktemp -d)
+CURL_PIDS=()
 for i in $(seq 1 "$REQUESTS"); do
-  curl -s -o /dev/null -w '%{http_code}' -X POST http://localhost:8080/api/v1/public/reservations \
+  curl -s --max-time 60 -o /dev/null -w '%{http_code}' -X POST http://localhost:8080/api/v1/public/reservations \
     -H 'Content-Type: application/json' \
     -d "{\"resourceId\":1,\"date\":\"$DATE\",\"startTime\":\"10:00\",\"durationMinutes\":60,\"guestCount\":2,
          \"customer\":{\"name\":\"Customer $i\",\"email\":null,\"phone\":\"010-0000-000$i\"}}" \
     > "$CODES_DIR/$i" &
+  CURL_PIDS+=("$!")
 done
-wait
+# Wait for the requests only; a bare `wait` would also wait for the application process.
+wait "${CURL_PIDS[@]}" || true
 
 CODES=$(cat "$CODES_DIR"/* | tr '\n' ' ')
 BOOKED=$("${PSQL[@]}" -tA -c "select count(*) from reservations where resource_id = 1")
