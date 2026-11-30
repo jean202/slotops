@@ -14,12 +14,17 @@ public interface ResourceRepository extends JpaRepository<Resource, Long> {
     Optional<Resource> findByIdAndStatus(Long id, ResourceStatus status);
 
     /**
-     * Locks the resource row until the transaction ends. Booking and deleting a resource both take this
-     * lock first, so an overlap or in-use check cannot be invalidated by a concurrent transaction.
+     * Locks the resource row until the transaction ends. Booking, adding or changing availability
+     * rules/blackouts, and deleting the resource all take this lock first, so an overlap, duplicate or
+     * in-use check cannot be invalidated by a concurrent transaction.
      */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select r from Resource r where r.id = :id and r.status = :status")
     Optional<Resource> findByIdAndStatusForUpdate(@Param("id") Long id, @Param("status") ResourceStatus status);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select r from Resource r where r.id = :id")
+    Optional<Resource> findByIdForUpdate(@Param("id") Long id);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select r from Resource r where r.id = :id and r.location.id = :locationId")

@@ -62,7 +62,8 @@ public class ResourceService {
                 HttpStatus.NOT_FOUND
             ));
 
-        Location location = locationRepository.findByIdAndOrganizationId(locationId, organizationId)
+        // Locked so the location cannot be deleted while this resource is being added.
+        Location location = locationRepository.findByIdAndOrganizationIdForUpdate(locationId, organizationId)
             .orElseThrow(() -> new ApiException(
                 "LOCATION_NOT_FOUND",
                 "Location not found",

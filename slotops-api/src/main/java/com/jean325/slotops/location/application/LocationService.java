@@ -106,7 +106,8 @@ public class LocationService {
     }
 
     public void deleteLocation(Long organizationId, Long locationId) {
-        Location location = locationRepository.findByIdAndOrganizationId(locationId, organizationId)
+        // Locked so no resource can be added between the in-use check and the delete.
+        Location location = locationRepository.findByIdAndOrganizationIdForUpdate(locationId, organizationId)
             .orElseThrow(() -> new ApiException(
                 "LOCATION_NOT_FOUND",
                 "Location not found",
