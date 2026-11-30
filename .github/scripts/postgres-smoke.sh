@@ -56,13 +56,14 @@ done
 # Wait for the requests only; a bare `wait` would also wait for the application process.
 wait "${CURL_PIDS[@]}" || true
 
-CODES=$(cat "$CODES_DIR"/* | tr '\n' ' ')
+CODES=$(for f in "$CODES_DIR"/*; do printf '%s ' "$(cat "$f")"; done)
 BOOKED=$("${PSQL[@]}" -tA -c "select count(*) from reservations where resource_id = 1")
 echo "Concurrent booking status codes: $CODES"
 echo "Reservations stored: $BOOKED"
 
-CREATED=$(cat "$CODES_DIR"/* | grep -c '^201$' || true)
-CONFLICTS=$(cat "$CODES_DIR"/* | grep -c '^409$' || true)
+# One status code per file, without a trailing newline: count matching files.
+CREATED=$(grep -lx 201 "$CODES_DIR"/* | wc -l)
+CONFLICTS=$(grep -lx 409 "$CODES_DIR"/* | wc -l)
 if [ "$CREATED" -ne 1 ] || [ "$CONFLICTS" -ne $((REQUESTS - 1)) ] || [ "$BOOKED" -ne 1 ]; then
   echo "Expected exactly one 201, $((REQUESTS - 1)) x 409 and one stored reservation."
   cat app.log
