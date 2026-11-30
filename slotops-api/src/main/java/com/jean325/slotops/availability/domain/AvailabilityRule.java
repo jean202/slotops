@@ -10,10 +10,16 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
 import java.time.LocalTime;
 
 @Entity
-@Table(name = "availability_rules")
+// One rule per resource and weekday: booking validation looks the rule up by (resource, day).
+@Table(
+        name = "availability_rules",
+        uniqueConstraints = @UniqueConstraint(
+                name = "uk_availability_rules_resource_day", columnNames = {"resource_id", "day_of_week"})
+)
 public class AvailabilityRule extends BaseEntity {
 
     @Id
@@ -52,6 +58,7 @@ public class AvailabilityRule extends BaseEntity {
     public boolean isOpen() { return isOpen; }
     public int getLeadTimeMinutes() { return leadTimeMinutes; }
     public LocalTime getSameDayCutoffTime() { return sameDayCutoffTime; }
+    public void setDayOfWeek(int dayOfWeek) { this.dayOfWeek = dayOfWeek; }
     public void setStartTime(LocalTime startTime) { this.startTime = startTime; }
     public void setEndTime(LocalTime endTime) { this.endTime = endTime; }
     public void setOpen(boolean open) { this.isOpen = open; }

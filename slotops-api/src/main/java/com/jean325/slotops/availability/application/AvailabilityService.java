@@ -68,6 +68,10 @@ public class AvailabilityService {
     public AvailabilityRuleResponse createRule(Long orgId, Long resourceId, Long userId, CreateAvailabilityRuleRequest request) {
         requireOrgMembership(orgId, userId);
         Resource resource = getResourceForOrg(resourceId, orgId);
+        requireValidTimeRange(request.startTime().isBefore(request.endTime()));
+        if (ruleRepository.existsByResource_IdAndDayOfWeek(resourceId, request.dayOfWeek())) {
+            throw ruleAlreadyExists();
+        }
         AvailabilityRule rule = new AvailabilityRule(
                 resource,
                 request.dayOfWeek(),
@@ -95,6 +99,11 @@ public class AvailabilityService {
         AvailabilityRule rule = ruleRepository.findById(ruleId)
                 .filter(r -> r.getResource().getId().equals(resourceId))
                 .orElseThrow(() -> new ApiException("RULE_NOT_FOUND", "Availability rule not found", HttpStatus.NOT_FOUND));
+        requireValidTimeRange(request.startTime().isBefore(request.endTime()));
+        if (ruleRepository.existsByResource_IdAndDayOfWeekAndIdNot(resourceId, request.dayOfWeek(), ruleId)) {
+            throw ruleAlreadyExists();
+        }
+        rule.setDayOfWeek(request.dayOfWeek());
         rule.setStartTime(request.startTime());
         rule.setEndTime(request.endTime());
         rule.setOpen(request.isOpen());
@@ -117,6 +126,7 @@ public class AvailabilityService {
     public BlackoutPeriodResponse createBlackout(Long orgId, Long resourceId, Long userId, CreateBlackoutPeriodRequest request) {
         requireOrgMembership(orgId, userId);
         Resource resource = getResourceForOrg(resourceId, orgId);
+        requireValidTimeRange(request.startAt().isBefore(request.endAt()));
         BlackoutPeriod period = new BlackoutPeriod(resource, request.startAt(), request.endAt(), request.reason());
         return toBlackoutResponse(blackoutRepository.save(period));
     }
@@ -224,6 +234,17 @@ public class AvailabilityService {
             throw new ApiException("RESOURCE_BLACKED_OUT",
                     "Resource is blacked out during the requested time.", HttpStatus.BAD_REQUEST);
         }
+    }
+
+    private static void requireValidTimeRange(boolean startIsBeforeEnd) {
+        if (!startIsBeforeEnd) {
+            throw new ApiException("INVALID_TIME_RANGE", "The end must be after the start.", HttpStatus.BAD_REQUEST);
+        }
+    }
+
+    private static ApiException ruleAlreadyExists() {
+        return new ApiException("RULE_ALREADY_EXISTS",
+                "This resource already has an availability rule for that day of the week.", HttpStatus.CONFLICT);
     }
 
     private Resource getResourceForOrg(Long resourceId, Long orgId) {

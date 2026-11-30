@@ -282,4 +282,107 @@ class AvailabilityControllerTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
     }
+
+    // --- day-of-week uniqueness and time ranges ---
+
+    private void insertRuleForDay(long id, int dayOfWeek) {
+        jdbcTemplate.update("""
+                insert into availability_rules (
+                    id, resource_id, day_of_week, start_time, end_time, is_open,
+                    lead_time_minutes, created_at, updated_at
+                ) values (?, 1, ?, '09:00', '18:00', true, 0, current_timestamp, current_timestamp)
+                """, id, dayOfWeek);
+    }
+
+    private static String ruleBody(int dayOfWeek, String start, String end) {
+        return """
+                { "dayOfWeek": %d, "startTime": "%s", "endTime": "%s", "isOpen": true, "leadTimeMinutes": 0 }
+                """.formatted(dayOfWeek, start, end);
+    }
+
+    @Test
+    void updateAppliesDayOfWeekChange() throws Exception {
+        insertRuleForDay(100, 1);
+        mockMvc.perform(put(RULES + "/100").requestAttr("userId", 1L)
+                        .contentType("application/json").content(ruleBody(3, "09:00", "18:00")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.dayOfWeek").value(3));
+
+        Integer day = jdbcTemplate.queryForObject(
+                "select day_of_week from availability_rules where id = 100", Integer.class);
+        assertThat(day).isEqualTo(3);
+    }
+
+    @Test
+    void createRejectsSecondRuleForSameDay() throws Exception {
+        insertRuleForDay(100, 1);
+        mockMvc.perform(post(RULES).requestAttr("userId", 1L)
+                        .contentType("application/json").content(ruleBody(1, "10:00", "12:00")))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("RULE_ALREADY_EXISTS"));
+
+        Integer count = jdbcTemplate.queryForObject("select count(*) from availability_rules", Integer.class);
+        assertThat(count).isEqualTo(1);
+    }
+
+    @Test
+    void updateRejectsMovingRuleOntoDayThatAlreadyHasOne() throws Exception {
+        insertRuleForDay(100, 1);
+        insertRuleForDay(101, 2);
+        mockMvc.perform(put(RULES + "/101").requestAttr("userId", 1L)
+                        .contentType("application/json").content(ruleBody(1, "09:00", "18:00")))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("RULE_ALREADY_EXISTS"));
+
+        Integer day = jdbcTemplate.queryForObject(
+                "select day_of_week from availability_rules where id = 101", Integer.class);
+        assertThat(day).isEqualTo(2);
+    }
+
+    @Test
+    void updateKeepingSameDayIsNotAConflict() throws Exception {
+        insertRuleForDay(100, 1);
+        mockMvc.perform(put(RULES + "/100").requestAttr("userId", 1L)
+                        .contentType("application/json").content(ruleBody(1, "08:00", "20:00")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.startTime").value("08:00:00"));
+    }
+
+    @Test
+    void ruleEndMustBeAfterStart() throws Exception {
+        mockMvc.perform(post(RULES).requestAttr("userId", 1L)
+                        .contentType("application/json").content(ruleBody(1, "18:00", "09:00")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_TIME_RANGE"));
+        mockMvc.perform(post(RULES).requestAttr("userId", 1L)
+                        .contentType("application/json").content(ruleBody(1, "09:00", "09:00")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_TIME_RANGE"));
+
+        insertRuleForDay(100, 2);
+        mockMvc.perform(put(RULES + "/100").requestAttr("userId", 1L)
+                        .contentType("application/json").content(ruleBody(2, "18:00", "09:00")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_TIME_RANGE"));
+
+        String start = jdbcTemplate.queryForObject(
+                "select cast(start_time as varchar) from availability_rules where id = 100", String.class);
+        assertThat(start).startsWith("09:00");
+        Integer count = jdbcTemplate.queryForObject("select count(*) from availability_rules", Integer.class);
+        assertThat(count).isEqualTo(1);
+    }
+
+    @Test
+    void blackoutEndMustBeAfterStart() throws Exception {
+        String body = """
+                { "startAt": "2026-06-02T00:00:00+09:00", "endAt": "2026-06-01T00:00:00+09:00", "reason": "Backwards" }
+                """;
+        mockMvc.perform(post(BLACKOUTS).requestAttr("userId", 1L)
+                        .contentType("application/json").content(body))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_TIME_RANGE"));
+
+        Integer count = jdbcTemplate.queryForObject("select count(*) from blackout_periods", Integer.class);
+        assertThat(count).isZero();
+    }
 }
