@@ -38,6 +38,11 @@ class JwtAuthenticationFilterTest {
                 insert into users (id, email, password_hash, name, status, created_at, updated_at)
                 values (1001, 'member@example.com', 'x', 'Member', 'ACTIVE', current_timestamp, current_timestamp)
                 """);
+        // Org 1002's owner must exist: production has an FK from organization_members.user_id to users.
+        jdbcTemplate.execute("""
+                insert into users (id, email, password_hash, name, status, created_at, updated_at)
+                values (1002, 'other@example.com', 'x', 'Other', 'ACTIVE', current_timestamp, current_timestamp)
+                """);
         jdbcTemplate.execute("""
                 insert into organizations (id, name, slug, status, created_at, updated_at)
                 values (1001, 'Mine', 'mine', 'ACTIVE', current_timestamp, current_timestamp)

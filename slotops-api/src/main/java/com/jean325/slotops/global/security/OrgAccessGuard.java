@@ -20,9 +20,10 @@ public class OrgAccessGuard {
     }
 
     public void requireMembership(Long orgId, Long userId) {
-        if (!organizationMemberRepository.existsByOrganizationIdAndUserId(orgId, userId)) {
+        // Also requires an ACTIVE account: a token issued before suspension is still valid until it expires.
+        if (!organizationMemberRepository.existsActiveMembership(orgId, userId)) {
             throw new ApiException("FORBIDDEN",
-                    "User is not a member of this organization", HttpStatus.FORBIDDEN);
+                    "User is not an active member of this organization", HttpStatus.FORBIDDEN);
         }
     }
 }
