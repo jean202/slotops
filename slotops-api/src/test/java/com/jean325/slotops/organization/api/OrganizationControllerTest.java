@@ -321,6 +321,26 @@ class OrganizationControllerTest {
     }
 
     @Test
+    void ownerCanGrantManagerRole() throws Exception {
+        mockMvc.perform(post("/organizations/3001/members")
+                        .requestAttr("userId", OWNER)
+                        .contentType("application/json").content(addMemberBody(NEWCOMER, "MANAGER")))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.role").value("MANAGER"));
+    }
+
+    @Test
+    void managerCannotGrantManagerRole() throws Exception {
+        mockMvc.perform(post("/organizations/3001/members")
+                        .requestAttr("userId", MANAGER)
+                        .contentType("application/json").content(addMemberBody(NEWCOMER, "MANAGER")))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+
+        assertThat(memberCount()).isEqualTo(3);
+    }
+
+    @Test
     void rejectsAddingUserThatDoesNotExist() throws Exception {
         mockMvc.perform(post("/organizations/3001/members")
                         .requestAttr("userId", OWNER)

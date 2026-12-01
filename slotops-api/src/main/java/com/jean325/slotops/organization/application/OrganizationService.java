@@ -121,12 +121,12 @@ public class OrganizationService {
             );
         }
 
-        // Only an OWNER may grant OWNER; otherwise a MANAGER could escalate privileges.
-        if (request.role() == OrganizationMemberRole.OWNER &&
+        // Only an OWNER may grant OWNER or MANAGER; a MANAGER may add STAFF only.
+        if (request.role() != OrganizationMemberRole.STAFF &&
             currentMember.getRole() != OrganizationMemberRole.OWNER) {
             throw new ApiException(
                 "FORBIDDEN",
-                "Only OWNER can grant the OWNER role",
+                "Only OWNER can grant the " + request.role() + " role",
                 HttpStatus.FORBIDDEN
             );
         }
