@@ -1,6 +1,7 @@
 package com.jean325.slotops.organization.application;
 
 import com.jean325.slotops.auth.domain.UserRepository;
+import com.jean325.slotops.auth.domain.UserStatus;
 import com.jean325.slotops.organization.domain.Organization;
 import com.jean325.slotops.organization.domain.OrganizationMember;
 import com.jean325.slotops.organization.domain.OrganizationMemberRepository;
@@ -34,6 +35,8 @@ public class OrganizationService {
     }
 
     public OrganizationResponse createOrganization(CreateOrganizationRequest request, Long ownerUserId) {
+        requireActiveUser(ownerUserId);
+
         if (organizationRepository.findBySlug(request.slug()).isPresent()) {
             throw new ApiException(
                 "SLUG_ALREADY_EXISTS",
@@ -73,7 +76,7 @@ public class OrganizationService {
             ));
 
         // Check if user has access to this organization
-        memberRepository.findByOrganizationIdAndUserId(organizationId, currentUserId)
+        memberRepository.findActiveMembership(organizationId, currentUserId)
             .orElseThrow(() -> new ApiException(
                 "FORBIDDEN",
                 "Access denied to this organization",
@@ -105,7 +108,7 @@ public class OrganizationService {
 
         // Check if current user is OWNER or MANAGER
         OrganizationMember currentMember = memberRepository
-            .findByOrganizationIdAndUserId(organizationId, currentUserId)
+            .findActiveMembership(organizationId, currentUserId)
             .orElseThrow(() -> new ApiException(
                 "FORBIDDEN",
                 "You don't have permission to add members",
@@ -162,7 +165,7 @@ public class OrganizationService {
 
     public List<OrganizationMemberResponse> getMembers(Long organizationId, Long currentUserId) {
         // Check if user has access
-        memberRepository.findByOrganizationIdAndUserId(organizationId, currentUserId)
+        memberRepository.findActiveMembership(organizationId, currentUserId)
             .orElseThrow(() -> new ApiException(
                 "FORBIDDEN",
                 "Access denied to this organization",
@@ -182,6 +185,8 @@ public class OrganizationService {
     }
 
     public List<OrganizationResponse> getUserOrganizations(Long userId) {
+        requireActiveUser(userId);
+
         return memberRepository.findByUserId(userId)
             .stream()
             .map(m -> new OrganizationResponse(
@@ -194,5 +199,17 @@ public class OrganizationService {
                 m.getOrganization().getUpdatedAt()
             ))
             .toList();
+    }
+
+    // These endpoints have no membership row to join, so check the account directly.
+    // A token issued before suspension stays valid until it expires.
+    private void requireActiveUser(Long userId) {
+        if (!userRepository.existsByIdAndStatus(userId, UserStatus.ACTIVE)) {
+            throw new ApiException(
+                "ACCOUNT_NOT_ACTIVE",
+                "Account is not active",
+                HttpStatus.FORBIDDEN
+            );
+        }
     }
 }
