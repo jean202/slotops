@@ -20,7 +20,7 @@
 | #8 | `fix/findings-remaining` | 남은 경쟁 조건, PostgreSQL 스모크 CI, `flyway-database-postgresql` |
 | #9, #10 | `docs/findings-refresh`, `docs/findings-401-clients` | 현재 상태 절 추가, 401 클라이언트 확인 결과 기록 |
 | #11 | `fix/manager-role-grant` | MANAGER 역할 부여를 OWNER만 가능하게(3절 #4) |
-| (이 변경) | `fix/suspended-user-access` | 정지·비활성 사용자를 다음 요청부터 차단(3절 #2) |
+| #12 | `fix/suspended-user-access` | 정지·비활성 사용자를 다음 요청부터 차단(3절 #2) |
 
 남은 것 (코드 수정이 아닌 결정·작업):
 
